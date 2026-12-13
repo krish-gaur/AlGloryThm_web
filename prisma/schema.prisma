@@ -1,16 +1,15 @@
-// AlGloryThM — single source of truth schema (PostgreSQL)
+// AlGloryThM - single source of truth schema (SQLite)
+
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
-// ─────────────────────────────────────────────
 // Identity & access
-// ─────────────────────────────────────────────
 
 enum UserRole {
   SUPER_ADMIN
@@ -20,7 +19,7 @@ enum UserRole {
 }
 
 model User {
-  id             String     @id @default(uuid()) @db.Uuid
+  id             String     @id @default(uuid())
   email          String     @unique
   name           String
   passwordHash   String?
@@ -37,20 +36,20 @@ model User {
   auditLogs      AuditLog[]
   uploadedMedia  MediaAsset[]
   announcements  Announcement[]     @relation("AnnouncementAuthor")
-  inquiryNotes   InquiryNote[]
   createdEvents  Event[]            @relation("EventCreator")
+  authoredInquiries PartnershipInquiry[] // Inverse of PartnershipInquiry.author
 
   @@index([role])
   @@index([isActive])
 }
 
 model Session {
-  id         String   @id @default(uuid()) @db.Uuid
+  id         String   @id @default(uuid())
   tokenHash  String   @unique
-  userId     String   @db.Uuid
+  userId     String   // UUID stored as string
   expiresAt  DateTime
   ipHash     String?
-  userAgent  String?  @db.VarChar(512)
+  userAgent  String?
   createdAt  DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -60,9 +59,9 @@ model Session {
 }
 
 model PasswordResetToken {
-  id        String    @id @default(uuid()) @db.Uuid
+  id        String    @id @default(uuid())
   tokenHash String    @unique
-  userId    String    @db.Uuid
+  userId    String    // UUID stored as string
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())
@@ -74,7 +73,7 @@ model PasswordResetToken {
 }
 
 model Permission {
-  id          String   @id @default(uuid()) @db.Uuid
+  id          String   @id @default(uuid())
   key         String   @unique
   label       String
   group       String
@@ -84,21 +83,19 @@ model Permission {
 }
 
 model RolePermission {
-  id           String     @id @default(uuid()) @db.Uuid
+  id           String     @id @default(uuid())
   role         UserRole
-  permissionId String     @db.Uuid
+  permissionId String
   permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
 
   @@unique([role, permissionId])
   @@index([role])
 }
 
-// ─────────────────────────────────────────────
 // Team
-// ─────────────────────────────────────────────
 
 model TeamRole {
-  id          String   @id @default(uuid()) @db.Uuid
+  id          String   @id @default(uuid())
   name        String   @unique
   slug        String   @unique
   description String?
@@ -108,25 +105,23 @@ model TeamRole {
   updatedAt   DateTime @updatedAt
 
   members TeamMember[]
-
-  @@index([order])
 }
 
 model TeamMember {
-  id          String    @id @default(uuid()) @db.Uuid
+  id          String    @id @default(uuid())
   name        String
   designation String
-  roleId      String    @db.Uuid
+  roleId      String
   photoUrl    String?
   linkedinUrl String?
   bio         String?
-  socialLinks Json      @default("[]")
+  socialLinks  String     @default("[]")
   displayOrder Int      @default(0)
   isFeatured  Boolean   @default(false)
   isActive    Boolean   @default(true)
   isArchived  Boolean   @default(false)
   createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  updatedAt   DateTime @updatedAt
 
   role TeamRole @relation(fields: [roleId], references: [id], onDelete: Restrict)
 
@@ -135,12 +130,10 @@ model TeamMember {
   @@index([isActive, isArchived])
 }
 
-// ─────────────────────────────────────────────
 // Ecosystem
-// ─────────────────────────────────────────────
 
 model EcosystemDomain {
-  id          String   @id @default(uuid()) @db.Uuid
+  id          String   @id @default(uuid())
   name        String
   slug        String   @unique
   description String
@@ -153,14 +146,9 @@ model EcosystemDomain {
   updatedAt   DateTime @updatedAt
 
   events EventDomain[]
-
-  @@index([order])
-  @@index([isPublished])
 }
 
-// ─────────────────────────────────────────────
 // Events
-// ─────────────────────────────────────────────
 
 enum EventMode {
   ONLINE
@@ -200,7 +188,7 @@ enum RegistrationFieldType {
 }
 
 model Event {
-  id                    String             @id @default(uuid()) @db.Uuid
+  id                    String             @id @default(uuid())
   title                 String
   slug                  String             @unique
   tagline               String?
@@ -220,7 +208,7 @@ model Event {
   status                EventStatus        @default(DRAFT)
   publishedAt           DateTime?
   timezone              String             @default("Asia/Kolkata")
-  createdById           String?            @db.Uuid
+  createdById           String?
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
 
@@ -242,8 +230,8 @@ model Event {
 }
 
 model EventAgendaItem {
-  id          String   @id @default(uuid()) @db.Uuid
-  eventId     String   @db.Uuid
+  id          String   @id @default(uuid())
+  eventId     String
   timeLabel   String
   title       String
   description String?
@@ -256,8 +244,8 @@ model EventAgendaItem {
 }
 
 model EventSpeaker {
-  id          String   @id @default(uuid()) @db.Uuid
-  eventId     String   @db.Uuid
+  id          String   @id @default(uuid())
+  eventId     String
   name        String
   title       String?
   organization String?
@@ -272,8 +260,8 @@ model EventSpeaker {
 }
 
 model EventFaq {
-  id       String @id @default(uuid()) @db.Uuid
-  eventId  String @db.Uuid
+  id       String @id @default(uuid())
+  eventId  String
   question String
   answer   String
   order    Int    @default(0)
@@ -284,8 +272,8 @@ model EventFaq {
 }
 
 model EventGalleryImage {
-  id       String @id @default(uuid()) @db.Uuid
-  eventId  String @db.Uuid
+  id       String @id @default(uuid())
+  eventId  String
   url      String
   altText  String?
   order    Int    @default(0)
@@ -296,8 +284,8 @@ model EventGalleryImage {
 }
 
 model EventDomain {
-  eventId  String @db.Uuid
-  domainId String @db.Uuid
+  eventId  String
+  domainId String
 
   event  Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
   domain EcosystemDomain @relation(fields: [domainId], references: [id], onDelete: Cascade)
@@ -306,9 +294,9 @@ model EventDomain {
 }
 
 model EventPartner {
-  id        String  @id @default(uuid()) @db.Uuid
-  eventId   String  @db.Uuid
-  partnerId String  @db.Uuid
+  id        String  @id @default(uuid())
+  eventId   String
+  partnerId String
   tier      String  @default("PARTNER")
   order     Int     @default(0)
 
@@ -320,14 +308,14 @@ model EventPartner {
 }
 
 model EventRegistrationField {
-  id          String                @id @default(uuid()) @db.Uuid
-  eventId     String                @db.Uuid
+  id          String                @id @default(uuid())
+  eventId     String
   key         String
   label       String
   type        RegistrationFieldType @default(TEXT)
   placeholder String?
   helpText    String?
-  options     Json                  @default("[]")
+  options     String                  @default("[]")
   required    Boolean               @default(false)
   order       Int                   @default(0)
 
@@ -338,20 +326,18 @@ model EventRegistrationField {
 }
 
 model EventRegistration {
-  id               String               @id @default(uuid()) @db.Uuid
+  id               String               @id @default(uuid())
   registrationCode String               @unique
-  eventId          String               @db.Uuid
+  eventId          String
   fullName         String
   email            String
   phone            String?
   organization     String?
   designation      String?
   linkedinUrl      String?
-  answers          Json                 @default("{}")
+  answers          String                 @default("{}")
   status           RegistrationApproval @default(PENDING)
   adminNotes       String?
-  ipHash           String?
-  userAgent        String?              @db.VarChar(512)
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
 
@@ -363,9 +349,7 @@ model EventRegistration {
   @@index([email])
 }
 
-// ─────────────────────────────────────────────
 // Announcements
-// ─────────────────────────────────────────────
 
 enum AnnouncementCategory {
   COMMUNITY_NEWS
@@ -382,7 +366,7 @@ enum PublishStatus {
 }
 
 model Announcement {
-  id            String               @id @default(uuid()) @db.Uuid
+  id            String               @id @default(uuid())
   title         String
   slug          String               @unique
   description   String
@@ -392,7 +376,7 @@ model Announcement {
   status        PublishStatus        @default(DRAFT)
   isFeatured    Boolean              @default(false)
   externalUrl   String?
-  authorId      String?              @db.Uuid
+  authorId      String?
   createdAt     DateTime             @default(now())
   updatedAt     DateTime             @updatedAt
 
@@ -403,9 +387,7 @@ model Announcement {
   @@index([isFeatured])
 }
 
-// ─────────────────────────────────────────────
 // Partners & sponsorship
-// ─────────────────────────────────────────────
 
 enum PartnerType {
   TECHNOLOGY
@@ -419,7 +401,7 @@ enum PartnerType {
 }
 
 model Partner {
-  id          String      @id @default(uuid()) @db.Uuid
+  id          String      @id @default(uuid())
   name        String      @unique
   slug        String      @unique
   logoUrl     String?
@@ -432,12 +414,22 @@ model Partner {
   updatedAt   DateTime    @updatedAt
 
   events EventPartner[]
+}
 
-  @@index([isPublished, order])
+enum PartnershipType {
+  TECHNOLOGY
+  CORPORATE
+  STARTUP
+  DEVELOPER_PLATFORM
+  EDUCATION
+  VENTURE_CAPITAL
+  COMMUNITY
+  EVENT_SPONSORSHIP
+  KNOWLEDGE
 }
 
 model SponsorshipPackage {
-  id                    String   @id @default(uuid()) @db.Uuid
+  id                    String   @id @default(uuid())
   name                  String
   slug                  String   @unique
   priceInPaise          Int
@@ -455,39 +447,6 @@ model SponsorshipPackage {
   updatedAt             DateTime @updatedAt
 
   inquiries PartnershipInquiry[]
-
-  @@index([isActive, order])
-}
-
-enum PartnershipType {
-  TECHNOLOGY
-  CORPORATE
-  STARTUP
-  DEVELOPER_PLATFORM
-  EDUCATION
-  VENTURE_CAPITAL
-  COMMUNITY
-  EVENT_SPONSORSHIP
-  KNOWLEDGE
-}
-
-model SponsorshipDeck {
-  id          String   @id @default(uuid()) @db.Uuid
-  title       String
-  description String?
-  fileUrl     String
-  fileName    String
-  fileSize    Int
-  version     Int      @default(1)
-  isPublic    Boolean  @default(false)
-  eventId     String?  @db.Uuid
-  replacesId  String?  @db.Uuid
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  event Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
-
-  @@index([eventId, isPublic])
 }
 
 enum InquiryStatus {
@@ -500,21 +459,41 @@ enum InquiryStatus {
   LOST
 }
 
+model SponsorshipDeck {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  fileUrl     String
+  fileName    String
+  fileSize    Int
+  version     Int      @default(1)
+  isPublic    Boolean  @default(false)
+  eventId     String?
+  replacesId  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  event Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@index([eventId, isPublic])
+}
+
 model PartnershipInquiry {
-  id              String          @id @default(uuid()) @db.Uuid
+  id              String          @id @default(uuid())
   companyName     String
   contactName     String
   email           String
   phone           String?
   website         String?
   partnershipType PartnershipType @default(CORPORATE)
-  eventId         String?         @db.Uuid
-  packageId       String?         @db.Uuid
+  eventId         String?
+  packageId       String?
   budget          String?
   message         String
   status          InquiryStatus   @default(NEW)
   internalNotes   String?
   ipHash          String?
+  authorId        String?         // UUID stored as string
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
@@ -524,54 +503,54 @@ model PartnershipInquiry {
 
   @@index([status, createdAt])
   @@index([createdAt])
+
+  author User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  userId String?
 }
 
 model InquiryNote {
-  id        String   @id @default(uuid()) @db.Uuid
-  inquiryId String   @db.Uuid
-  authorId  String?  @db.Uuid
+  id        String   @id @default(uuid())
+  inquiryId String
+  authorId  String?
   body      String
   createdAt DateTime @default(now())
 
   inquiry PartnershipInquiry @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
-  author  User?              @relation(fields: [authorId], references: [id], onDelete: SetNull)
 
   @@index([inquiryId, createdAt])
 }
 
-// ─────────────────────────────────────────────
 // Site content
-// ─────────────────────────────────────────────
 
 model HomepageSection {
-  id               String   @id @default(uuid()) @db.Uuid
-  key              String   @unique
-  eyebrow          String?
-  heading          String
-  body             String?
-  imageUrl         String?
-  ctaLabel         String?
-  ctaHref          String?
+  id                String   @id @default(uuid())
+  key               String   @unique
+  eyebrow           String?
+  heading           String
+  body              String?
+  imageUrl          String?
+  ctaLabel          String?
+  ctaHref           String?
   secondaryCtaLabel String?
-  secondaryCtaHref String?
-  settings         Json     @default("{}")
-  isEnabled        Boolean  @default(true)
-  order            Int      @default(0)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  secondaryCtaHref  String?
+  settings          String     @default("{}")
+  isEnabled         Boolean  @default(true)
+  order             Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   @@index([order])
 }
 
 model PageSection {
-  id        String   @id @default(uuid()) @db.Uuid
+  id        String   @id @default(uuid())
   pageKey   String
   sectionKey String
   eyebrow   String?
   heading   String
   body      String?
   imageUrl  String?
-  settings  Json     @default("{}")
+  settings  String     @default("{}")
   isEnabled Boolean  @default(true)
   order     Int      @default(0)
   createdAt DateTime @default(now())
@@ -582,10 +561,10 @@ model PageSection {
 }
 
 model Page {
-  id        String        @id @default(uuid()) @db.Uuid
+  id        String        @id @default(uuid())
   slug      String        @unique
   title     String
-  body      String
+  body      String?
   status    PublishStatus @default(PUBLISHED)
   updatedAt DateTime      @updatedAt
   createdAt DateTime      @default(now())
@@ -600,22 +579,22 @@ model WebsiteSetting {
 }
 
 model NavigationItem {
-  id         String      @id @default(uuid()) @db.Uuid
+  id         String   @id @default(uuid())
   label      String
   href       String
-  location   String      @default("HEADER")
+  location   String   @default("HEADER")
   group      String?
-  order      Int         @default(0)
-  isExternal Boolean     @default(false)
-  isVisible  Boolean     @default(true)
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
+  order      Int      @default(0)
+  isExternal Boolean  @default(false)
+  isVisible  Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   @@index([location, order])
 }
 
 model MediaAsset {
-  id           String   @id @default(uuid()) @db.Uuid
+  id           String   @id @default(uuid())
   filename     String   @unique
   originalName String
   mimeType     String
@@ -626,7 +605,7 @@ model MediaAsset {
   width        Int?
   height       Int?
   isPrivate    Boolean  @default(false)
-  uploadedById String?  @db.Uuid
+  uploadedById String?
   createdAt    DateTime @default(now())
 
   uploadedBy User? @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
@@ -636,7 +615,7 @@ model MediaAsset {
 }
 
 model SeoMetadata {
-  id          String   @id @default(uuid()) @db.Uuid
+  id          String   @id @default(uuid())
   entityType  String
   entityId    String
   title       String?
@@ -651,7 +630,7 @@ model SeoMetadata {
 }
 
 model ContactMessage {
-  id        String   @id @default(uuid()) @db.Uuid
+  id        String   @id @default(uuid())
   name      String
   email     String
   subject   String
@@ -663,19 +642,17 @@ model ContactMessage {
   @@index([createdAt])
 }
 
-// ─────────────────────────────────────────────
 // Ops
-// ─────────────────────────────────────────────
 
 model AuditLog {
-  id         String   @id @default(uuid()) @db.Uuid
-  actorId    String?  @db.Uuid
+  id         String   @id @default(uuid())
+  actorId    String?
   actorEmail String
   action     String
   entityType String
   entityId   String?
   summary    String
-  metadata   Json     @default("{}")
+  metadata   String     @default("{}")
   ipHash     String?
   createdAt  DateTime @default(now())
 
@@ -687,7 +664,7 @@ model AuditLog {
 }
 
 model RateLimitWindow {
-  key         String   @db.VarChar(190)
+  key         String
   windowStart DateTime
   count       Int      @default(0)
 

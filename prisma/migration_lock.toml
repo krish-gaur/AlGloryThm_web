@@ -1,0 +1,8 @@
+[metadata]
+default_schema = "main"
+user_token = ""
+
+[[migrations]]
+name = "20261213170000_init"
+hash = ""
+relative_path = "20261213170000_init/migration.sql"

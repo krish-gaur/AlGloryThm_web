@@ -250,7 +250,7 @@ export default async function PartnerWithUsPage() {
                 <p className="display-tight mt-3 text-[1.7rem]">{formatINR(pkg.priceInPaise)}</p>
                 <p className="mt-2 text-[0.72rem] leading-relaxed opacity-70">{pkg.description}</p>
                 <ul className="mt-4 space-y-1.5 border-t border-current/20 pt-3 text-[0.72rem]">
-                  {(pkg.benefits as string[]).map((benefit) => (
+                  {(JSON.parse(pkg.benefits) || []).map((benefit: string) => (
                     <li key={benefit} className="flex gap-1.5">
                       <Check className="mt-0.5 h-3 w-3 shrink-0" /> {benefit}
                     </li>
