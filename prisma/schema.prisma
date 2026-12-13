@@ -1,0 +1,695 @@
+// AlGloryThM — single source of truth schema (PostgreSQL)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────
+// Identity & access
+// ─────────────────────────────────────────────
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  EVENT_MANAGER
+  CONTENT_MANAGER
+}
+
+model User {
+  id             String     @id @default(uuid()) @db.Uuid
+  email          String     @unique
+  name           String
+  passwordHash   String?
+  role           UserRole   @default(CONTENT_MANAGER)
+  isActive       Boolean    @default(true)
+  imageUrl       String?
+  googleId       String?    @unique
+  lastLoginAt    DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  sessions       Session[]
+  resetTokens    PasswordResetToken[]
+  auditLogs      AuditLog[]
+  uploadedMedia  MediaAsset[]
+  announcements  Announcement[]     @relation("AnnouncementAuthor")
+  inquiryNotes   InquiryNote[]
+  createdEvents  Event[]            @relation("EventCreator")
+
+  @@index([role])
+  @@index([isActive])
+}
+
+model Session {
+  id         String   @id @default(uuid()) @db.Uuid
+  tokenHash  String   @unique
+  userId     String   @db.Uuid
+  expiresAt  DateTime
+  ipHash     String?
+  userAgent  String?  @db.VarChar(512)
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  tokenHash String    @unique
+  userId    String    @db.Uuid
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  label       String
+  group       String
+  createdAt   DateTime @default(now())
+
+  rolePermissions RolePermission[]
+}
+
+model RolePermission {
+  id           String     @id @default(uuid()) @db.Uuid
+  role         UserRole
+  permissionId String     @db.Uuid
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([role, permissionId])
+  @@index([role])
+}
+
+// ─────────────────────────────────────────────
+// Team
+// ─────────────────────────────────────────────
+
+model TeamRole {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  order       Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members TeamMember[]
+
+  @@index([order])
+}
+
+model TeamMember {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  designation String
+  roleId      String    @db.Uuid
+  photoUrl    String?
+  linkedinUrl String?
+  bio         String?
+  socialLinks Json      @default("[]")
+  displayOrder Int      @default(0)
+  isFeatured  Boolean   @default(false)
+  isActive    Boolean   @default(true)
+  isArchived  Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  role TeamRole @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@index([roleId])
+  @@index([displayOrder])
+  @@index([isActive, isArchived])
+}
+
+// ─────────────────────────────────────────────
+// Ecosystem
+// ─────────────────────────────────────────────
+
+model EcosystemDomain {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String   @unique
+  description String
+  imageUrl    String?
+  icon        String   @default("Sparkles")
+  accent      String   @default("violet")
+  order       Int      @default(0)
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  events EventDomain[]
+
+  @@index([order])
+  @@index([isPublished])
+}
+
+// ─────────────────────────────────────────────
+// Events
+// ─────────────────────────────────────────────
+
+enum EventMode {
+  ONLINE
+  OFFLINE
+  HYBRID
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum RegistrationStatus {
+  OPEN
+  CLOSED
+  PAUSED
+}
+
+enum RegistrationApproval {
+  PENDING
+  APPROVED
+  REJECTED
+  WAITLISTED
+  CANCELLED
+  CHECKED_IN
+}
+
+enum RegistrationFieldType {
+  TEXT
+  EMAIL
+  PHONE
+  URL
+  TEXTAREA
+  SELECT
+  CHECKBOX
+}
+
+model Event {
+  id                    String             @id @default(uuid()) @db.Uuid
+  title                 String
+  slug                  String             @unique
+  tagline               String?
+  description           String
+  bannerUrl             String?
+  startsAt              DateTime
+  endsAt                DateTime
+  venue                 String?
+  location              String?
+  mode                  EventMode          @default(OFFLINE)
+  capacity              Int?
+  registrationOpensAt   DateTime?
+  registrationClosesAt  DateTime?
+  registrationStatus    RegistrationStatus @default(CLOSED)
+  approvalRequired      Boolean            @default(false)
+  isFeatured            Boolean            @default(false)
+  status                EventStatus        @default(DRAFT)
+  publishedAt           DateTime?
+  timezone              String             @default("Asia/Kolkata")
+  createdById           String?            @db.Uuid
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  createdBy    User?                   @relation("EventCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  agenda       EventAgendaItem[]
+  speakers     EventSpeaker[]
+  faqs         EventFaq[]
+  gallery      EventGalleryImage[]
+  domains      EventDomain[]
+  partners     EventPartner[]
+  registrations EventRegistration[]
+  fields       EventRegistrationField[]
+  decks        SponsorshipDeck[]
+  inquiries    PartnershipInquiry[]
+
+  @@index([status, startsAt])
+  @@index([isFeatured])
+  @@index([slug])
+}
+
+model EventAgendaItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  eventId     String   @db.Uuid
+  timeLabel   String
+  title       String
+  description String?
+  speakerName String?
+  order       Int      @default(0)
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, order])
+}
+
+model EventSpeaker {
+  id          String   @id @default(uuid()) @db.Uuid
+  eventId     String   @db.Uuid
+  name        String
+  title       String?
+  organization String?
+  bio         String?
+  photoUrl    String?
+  linkedinUrl String?
+  order       Int      @default(0)
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, order])
+}
+
+model EventFaq {
+  id       String @id @default(uuid()) @db.Uuid
+  eventId  String @db.Uuid
+  question String
+  answer   String
+  order    Int    @default(0)
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, order])
+}
+
+model EventGalleryImage {
+  id       String @id @default(uuid()) @db.Uuid
+  eventId  String @db.Uuid
+  url      String
+  altText  String?
+  order    Int    @default(0)
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, order])
+}
+
+model EventDomain {
+  eventId  String @db.Uuid
+  domainId String @db.Uuid
+
+  event  Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  domain EcosystemDomain @relation(fields: [domainId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, domainId])
+}
+
+model EventPartner {
+  id        String  @id @default(uuid()) @db.Uuid
+  eventId   String  @db.Uuid
+  partnerId String  @db.Uuid
+  tier      String  @default("PARTNER")
+  order     Int     @default(0)
+
+  event   Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  partner Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, partnerId])
+  @@index([eventId])
+}
+
+model EventRegistrationField {
+  id          String                @id @default(uuid()) @db.Uuid
+  eventId     String                @db.Uuid
+  key         String
+  label       String
+  type        RegistrationFieldType @default(TEXT)
+  placeholder String?
+  helpText    String?
+  options     Json                  @default("[]")
+  required    Boolean               @default(false)
+  order       Int                   @default(0)
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, key])
+  @@index([eventId, order])
+}
+
+model EventRegistration {
+  id               String               @id @default(uuid()) @db.Uuid
+  registrationCode String               @unique
+  eventId          String               @db.Uuid
+  fullName         String
+  email            String
+  phone            String?
+  organization     String?
+  designation      String?
+  linkedinUrl      String?
+  answers          Json                 @default("{}")
+  status           RegistrationApproval @default(PENDING)
+  adminNotes       String?
+  ipHash           String?
+  userAgent        String?              @db.VarChar(512)
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@unique([eventId, email])
+  @@index([eventId, status])
+  @@index([createdAt])
+  @@index([email])
+}
+
+// ─────────────────────────────────────────────
+// Announcements
+// ─────────────────────────────────────────────
+
+enum AnnouncementCategory {
+  COMMUNITY_NEWS
+  EVENT_ANNOUNCEMENT
+  OPPORTUNITY
+  PARTNERSHIP
+  IMPORTANT_UPDATE
+}
+
+enum PublishStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model Announcement {
+  id            String               @id @default(uuid()) @db.Uuid
+  title         String
+  slug          String               @unique
+  description   String
+  coverImageUrl String?
+  category      AnnouncementCategory @default(COMMUNITY_NEWS)
+  publishedAt   DateTime?
+  status        PublishStatus        @default(DRAFT)
+  isFeatured    Boolean              @default(false)
+  externalUrl   String?
+  authorId      String?              @db.Uuid
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  author User? @relation("AnnouncementAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([status, publishedAt])
+  @@index([category])
+  @@index([isFeatured])
+}
+
+// ─────────────────────────────────────────────
+// Partners & sponsorship
+// ─────────────────────────────────────────────
+
+enum PartnerType {
+  TECHNOLOGY
+  CORPORATE
+  STARTUP
+  DEVELOPER_PLATFORM
+  EDUCATION
+  VENTURE_CAPITAL
+  COMMUNITY
+  SPONSOR
+}
+
+model Partner {
+  id          String      @id @default(uuid()) @db.Uuid
+  name        String      @unique
+  slug        String      @unique
+  logoUrl     String?
+  websiteUrl  String?
+  description String?
+  type        PartnerType @default(TECHNOLOGY)
+  isPublished Boolean     @default(true)
+  order       Int         @default(0)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  events EventPartner[]
+
+  @@index([isPublished, order])
+}
+
+model SponsorshipPackage {
+  id                    String   @id @default(uuid()) @db.Uuid
+  name                  String
+  slug                  String   @unique
+  priceInPaise          Int
+  description           String
+  benefits              Json     @default("[]")
+  logoPlacements        String?
+  speakingOpportunities String?
+  socialMediaPromotion  String?
+  boothOpportunities    String?
+  eventBranding         String?
+  customDeliverables    String?
+  order                 Int      @default(0)
+  isActive              Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  inquiries PartnershipInquiry[]
+
+  @@index([isActive, order])
+}
+
+enum PartnershipType {
+  TECHNOLOGY
+  CORPORATE
+  STARTUP
+  DEVELOPER_PLATFORM
+  EDUCATION
+  VENTURE_CAPITAL
+  COMMUNITY
+  EVENT_SPONSORSHIP
+  KNOWLEDGE
+}
+
+model SponsorshipDeck {
+  id          String   @id @default(uuid()) @db.Uuid
+  title       String
+  description String?
+  fileUrl     String
+  fileName    String
+  fileSize    Int
+  version     Int      @default(1)
+  isPublic    Boolean  @default(false)
+  eventId     String?  @db.Uuid
+  replacesId  String?  @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  event Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@index([eventId, isPublic])
+}
+
+enum InquiryStatus {
+  NEW
+  CONTACTED
+  MEETING_SCHEDULED
+  PROPOSAL_SHARED
+  NEGOTIATION
+  WON
+  LOST
+}
+
+model PartnershipInquiry {
+  id              String          @id @default(uuid()) @db.Uuid
+  companyName     String
+  contactName     String
+  email           String
+  phone           String?
+  website         String?
+  partnershipType PartnershipType @default(CORPORATE)
+  eventId         String?         @db.Uuid
+  packageId       String?         @db.Uuid
+  budget          String?
+  message         String
+  status          InquiryStatus   @default(NEW)
+  internalNotes   String?
+  ipHash          String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  event   Event?              @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  package SponsorshipPackage? @relation(fields: [packageId], references: [id], onDelete: SetNull)
+  notes   InquiryNote[]
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+}
+
+model InquiryNote {
+  id        String   @id @default(uuid()) @db.Uuid
+  inquiryId String   @db.Uuid
+  authorId  String?  @db.Uuid
+  body      String
+  createdAt DateTime @default(now())
+
+  inquiry PartnershipInquiry @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  author  User?              @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([inquiryId, createdAt])
+}
+
+// ─────────────────────────────────────────────
+// Site content
+// ─────────────────────────────────────────────
+
+model HomepageSection {
+  id               String   @id @default(uuid()) @db.Uuid
+  key              String   @unique
+  eyebrow          String?
+  heading          String
+  body             String?
+  imageUrl         String?
+  ctaLabel         String?
+  ctaHref          String?
+  secondaryCtaLabel String?
+  secondaryCtaHref String?
+  settings         Json     @default("{}")
+  isEnabled        Boolean  @default(true)
+  order            Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([order])
+}
+
+model PageSection {
+  id        String   @id @default(uuid()) @db.Uuid
+  pageKey   String
+  sectionKey String
+  eyebrow   String?
+  heading   String
+  body      String?
+  imageUrl  String?
+  settings  Json     @default("{}")
+  isEnabled Boolean  @default(true)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([pageKey, sectionKey])
+  @@index([pageKey, order])
+}
+
+model Page {
+  id        String        @id @default(uuid()) @db.Uuid
+  slug      String        @unique
+  title     String
+  body      String
+  status    PublishStatus @default(PUBLISHED)
+  updatedAt DateTime      @updatedAt
+  createdAt DateTime      @default(now())
+}
+
+model WebsiteSetting {
+  key       String   @id
+  value     String   @default("")
+  group     String   @default("general")
+  type      String   @default("text")
+  updatedAt DateTime @updatedAt
+}
+
+model NavigationItem {
+  id         String      @id @default(uuid()) @db.Uuid
+  label      String
+  href       String
+  location   String      @default("HEADER")
+  group      String?
+  order      Int         @default(0)
+  isExternal Boolean     @default(false)
+  isVisible  Boolean     @default(true)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@index([location, order])
+}
+
+model MediaAsset {
+  id           String   @id @default(uuid()) @db.Uuid
+  filename     String   @unique
+  originalName String
+  mimeType     String
+  size         Int
+  url          String
+  altText      String?
+  category     String   @default("general")
+  width        Int?
+  height       Int?
+  isPrivate    Boolean  @default(false)
+  uploadedById String?  @db.Uuid
+  createdAt    DateTime @default(now())
+
+  uploadedBy User? @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([category])
+  @@index([createdAt])
+}
+
+model SeoMetadata {
+  id          String   @id @default(uuid()) @db.Uuid
+  entityType  String
+  entityId    String
+  title       String?
+  description String?
+  ogImageUrl  String?
+  canonicalUrl String?
+  noIndex     Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+
+  @@unique([entityType, entityId])
+  @@index([entityType])
+}
+
+model ContactMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  email     String
+  subject   String
+  message   String
+  isRead    Boolean  @default(false)
+  ipHash    String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// ─────────────────────────────────────────────
+// Ops
+// ─────────────────────────────────────────────
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  actorEmail String
+  action     String
+  entityType String
+  entityId   String?
+  summary    String
+  metadata   Json     @default("{}")
+  ipHash     String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType])
+  @@index([actorId])
+}
+
+model RateLimitWindow {
+  key         String   @db.VarChar(190)
+  windowStart DateTime
+  count       Int      @default(0)
+
+  @@id([key, windowStart])
+}

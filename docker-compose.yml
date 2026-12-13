@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: alglorythm-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: alglorythm
+      POSTGRES_PASSWORD: alglorythm_dev_pw
+      POSTGRES_DB: alglorythm
+    ports:
+      - "5433:5432"
+    volumes:
+      - alglorythm_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U alglorythm -d alglorythm"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  alglorythm_pgdata:
