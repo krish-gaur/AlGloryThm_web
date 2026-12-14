@@ -205,7 +205,7 @@ export default async function AdminDashboardPage() {
               </div>
               <div className="flex justify-between gap-3">
                 <dt>Storage</dt>
-                <dd>{env.STORAGE_DRIVER === "s3" ? "S3 / compatible" : "local disk"}</dd>
+                <dd>local disk</dd>
               </div>
               <div className="flex justify-between gap-3">
                 <dt>Environment</dt>

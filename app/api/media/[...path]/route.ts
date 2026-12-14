@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { storage } from "@/lib/storage";
-import { getEnv } from "@/lib/env";
 import { db } from "@/lib/db";
 import { can, getSession } from "@/lib/auth/session";
 
@@ -35,15 +34,6 @@ export async function GET(
     if (!session || !(await can(session.user.role, "media.manage"))) {
       return new NextResponse("Not found", { status: 404 });
     }
-  }
-
-  const env = getEnv();
-  if (env.STORAGE_DRIVER === "s3") {
-    // Private objects are never exposed through the public CDN redirect.
-    if (asset?.isPrivate) return new NextResponse("Not found", { status: 404 });
-    const base = env.S3_PUBLIC_BASE_URL.replace(/\/$/, "");
-    if (!base) return new NextResponse("Not found", { status: 404 });
-    return NextResponse.redirect(`${base}/${key}`, 307);
   }
 
   const result = await storage().read(key);

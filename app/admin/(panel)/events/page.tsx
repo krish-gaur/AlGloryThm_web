@@ -108,7 +108,7 @@ export default async function AdminEventsPage({
                           {event.title}
                         </Link>
                         <p className="mt-0.5 font-mono text-[0.56rem] text-ink/40">
-                          /*/events/{event.slug}
+                          /events/{event.slug}
                         </p>
                       </td>
                       <td>

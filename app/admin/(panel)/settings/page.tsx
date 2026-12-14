@@ -129,7 +129,7 @@ export default async function AdminSettingsPage() {
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div>
             <dt className="mono-label text-[0.5rem] text-ink/45">Storage driver</dt>
-            <dd className="font-mono text-xs">{process.env.STORAGE_DRIVER === "s3" ? "S3-compatible" : "Local disk"}</dd>
+            <dd className="font-mono text-xs">Local disk</dd>
           </div>
           <div>
             <dt className="mono-label text-[0.5rem] text-ink/45">Email delivery</dt>

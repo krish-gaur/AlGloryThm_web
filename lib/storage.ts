@@ -118,59 +118,11 @@ async function stats(full: string) {
   }
 }
 
-class S3Driver implements StorageDriver {
-  // Lazily constructed so a local deployment never needs S3 credentials.
-  private async client() {
-    const env = getEnv();
-    const { S3Client } = await import("@aws-sdk/client-s3");
-    return new S3Client({
-      region: env.S3_REGION || "auto",
-      endpoint: env.S3_ENDPOINT || undefined,
-      forcePathStyle: Boolean(env.S3_ENDPOINT),
-      credentials: {
-        accessKeyId: env.S3_ACCESS_KEY_ID,
-        secretAccessKey: env.S3_SECRET_ACCESS_KEY,
-      },
-    });
-  }
-
-  async put(buffer: Buffer, opts: { extension: string; contentType: string }) {
-    const env = getEnv();
-    if (!env.S3_BUCKET) throw new UploadError("S3_BUCKET is not configured.");
-    const key = `${new Date().toISOString().slice(0, 10)}/${randomUUID()}.${opts.extension}`;
-    const { PutObjectCommand } = await import("@aws-sdk/client-s3");
-    const client = await this.client();
-    await client.send(
-      new PutObjectCommand({
-        Bucket: env.S3_BUCKET,
-        Key: key,
-        Body: buffer,
-        ContentType: opts.contentType,
-        CacheControl: "public, max-age=31536000, immutable",
-      }),
-    );
-    const base = env.S3_PUBLIC_BASE_URL.replace(/\/$/, "");
-    return { key, url: `${base}/${key}` };
-  }
-
-  async delete(key: string) {
-    const env = getEnv();
-    const { DeleteObjectCommand } = await import("@aws-sdk/client-s3");
-    const client = await this.client();
-    await client.send(new DeleteObjectCommand({ Bucket: env.S3_BUCKET, Key: key }));
-  }
-
-  async read() {
-    // S3 objects are served from the configured public/CDN base URL.
-    return null;
-  }
-}
-
 let driver: StorageDriver | null = null;
 
 export function storage(): StorageDriver {
   if (!driver) {
-    driver = getEnv().STORAGE_DRIVER === "s3" ? new S3Driver() : new LocalDriver();
+    driver = new LocalDriver();
   }
   return driver;
 }
