@@ -136,7 +136,7 @@ export async function submitRegistration(
           organization: parsed.data.organization ?? null,
           designation: parsed.data.designation ?? null,
           linkedinUrl: parsed.data.linkedinUrl ?? null,
-          answers: answers as Prisma.InputJsonValue,
+          answers: JSON.stringify(answers),
           status: event.approvalRequired ? "PENDING" : "APPROVED",
           ipHash: meta.ipHash,
           userAgent: meta.userAgent,

@@ -452,7 +452,7 @@ export async function saveRegistrationField(_prev: AdminState, formData: FormDat
       type: parsed.data.type,
       placeholder: parsed.data.placeholder ?? null,
       helpText: parsed.data.helpText ?? null,
-      options,
+      options: typeof options === "string" ? options : options.join(", "),
       required: parsed.data.required,
       order: parsed.data.order,
     };

@@ -28,7 +28,7 @@ export default async function RegistrationDetailPage({ params }: { params: Promi
   });
   if (!registration) notFound();
 
-  const answers = registration.answers as Record<string, unknown>;
+  const answers = typeof registration.answers === "string" ? JSON.parse(registration.answers) : (registration.answers as Record<string, unknown>);
   const fieldLabels = new Map(registration.event.fields.map((field) => [field.key, field.label]));
 
   return (

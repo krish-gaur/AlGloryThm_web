@@ -5,7 +5,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -38,6 +38,7 @@ model User {
   announcements  Announcement[]     @relation("AnnouncementAuthor")
   createdEvents  Event[]            @relation("EventCreator")
   authoredInquiries PartnershipInquiry[] // Inverse of PartnershipInquiry.author
+  inquiryNotes      InquiryNote[] @relation("InquiryNoteAuthor")
 
   @@index([role])
   @@index([isActive])
@@ -336,8 +337,10 @@ model EventRegistration {
   designation      String?
   linkedinUrl      String?
   answers          String                 @default("{}")
+  ipHash           String?
   status           RegistrationApproval @default(PENDING)
   adminNotes       String?
+  userAgent        String?
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
 
@@ -509,12 +512,13 @@ model PartnershipInquiry {
 }
 
 model InquiryNote {
-  id        String   @id @default(uuid())
+  id        String     @id @default(uuid())
   inquiryId String
   authorId  String?
   body      String
   createdAt DateTime @default(now())
 
+  author User? @relation(name: "InquiryNoteAuthor", fields: [authorId], references: [id], onDelete: SetNull)
   inquiry PartnershipInquiry @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
 
   @@index([inquiryId, createdAt])
