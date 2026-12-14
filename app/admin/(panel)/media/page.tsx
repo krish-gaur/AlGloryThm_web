@@ -29,8 +29,8 @@ export default async function AdminMediaPage({
         ...(query
           ? {
               OR: [
-                { originalName: { contains: query, mode: "insensitive" as const } },
-                { altText: { contains: query, mode: "insensitive" as const } },
+                { originalName: { contains: query } },
+                { altText: { contains: query } },
               ],
             }
           : {}),

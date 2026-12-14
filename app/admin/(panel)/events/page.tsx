@@ -30,8 +30,8 @@ export default async function AdminEventsPage({
       ...(query
         ? {
             OR: [
-              { title: { contains: query, mode: "insensitive" as const } },
-              { location: { contains: query, mode: "insensitive" as const } },
+              { title: { contains: query } },
+              { location: { contains: query } },
             ],
           }
         : {}),
@@ -40,7 +40,6 @@ export default async function AdminEventsPage({
     },
     include: {
       _count: { select: { registrations: true } },
-      domains: { include: { domain: { select: { name: true } } } },
     },
     orderBy: [{ startsAt: "desc" }],
   });
@@ -109,7 +108,7 @@ export default async function AdminEventsPage({
                           {event.title}
                         </Link>
                         <p className="mt-0.5 font-mono text-[0.56rem] text-ink/40">
-                          /events/{event.slug} {event.domains.length > 0 && `· ${event.domains.map((domain) => domain.domain.name).join(", ")}`}
+                          /*/events/{event.slug}
                         </p>
                       </td>
                       <td>

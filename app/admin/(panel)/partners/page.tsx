@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { PartnerType } from "@prisma/client";
 import { requireAdmin } from "@/lib/auth/session";
 import { deletePartner } from "@/lib/actions/admin/partners";
 import { PageHeader, Card, EmptyTable, StatusPill } from "@/components/admin/UI";
@@ -21,8 +22,8 @@ export default async function AdminPartnersPage({
 
   const partners = await db.partner.findMany({
     where: {
-      ...(query ? { name: { contains: query, mode: "insensitive" as const } } : {}),
-      ...(type ? { type: type as never } : {}),
+      ...(query ? { name: { contains: query } } : {}),
+      ...(type ? { type: type as PartnerType } : {}),
     },
     include: { _count: { select: { events: true } } },
     orderBy: [{ order: "asc" }, { name: "asc" }],

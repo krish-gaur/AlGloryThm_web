@@ -26,8 +26,8 @@ export default async function AdminTeamPage({
       ...(query
         ? {
             OR: [
-              { name: { contains: query, mode: "insensitive" as const } },
-              { designation: { contains: query, mode: "insensitive" as const } },
+              { name: { contains: query } },
+              { designation: { contains: query } },
             ],
           }
         : {}),

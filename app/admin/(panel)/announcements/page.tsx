@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { AnnouncementCategory } from "@prisma/client";
 import { requireAdmin } from "@/lib/auth/session";
 import {
   deleteAnnouncement,
@@ -31,8 +32,8 @@ export default async function AdminAnnouncementsPage({
   const announcements = await db.announcement.findMany({
     where: {
       ...(status ? { status: status as "DRAFT" | "PUBLISHED" | "ARCHIVED" } : {}),
-      ...(category ? { category: category as never } : {}),
-      ...(query ? { title: { contains: query, mode: "insensitive" as const } } : {}),
+      ...(category ? { category: category as AnnouncementCategory } : {}),
+      ...(query ? { title: { contains: query } } : {}),
     },
     include: { author: { select: { name: true } } },
     orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
@@ -101,7 +102,7 @@ export default async function AdminAnnouncementsPage({
                         {announcement.title}
                       </Link>
                       <p className="mt-0.5 font-mono text-[0.56rem] text-ink/40">
-                        /{announcement.slug} · {announcement.author?.name ?? "Unknown author"}
+                        /{announcement.slug} · /*{announcement.author?.name ?? "Unknown author" }*/{"—"}
                       </p>
                     </td>
                     <td className="text-xs">{ANNOUNCEMENT_CATEGORY_LABELS[announcement.category]}</td>
